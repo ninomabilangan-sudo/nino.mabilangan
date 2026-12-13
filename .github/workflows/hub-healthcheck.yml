@@ -1,0 +1,80 @@
+name: hub-healthcheck
+
+on:
+  push:
+  pull_request:
+  schedule:
+    - cron: "0 13 * * *"
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    env:
+      SITE_URL: ${{ vars.SITE_URL }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Validate config.json
+        run: python3 -m json.tool hub/config.json > /dev/null && echo "config.json is valid JSON"
+
+      - name: Warn about placeholder values
+        run: |
+          if grep -q "REPLACE" hub/config.json; then
+            echo "::warning::hub/config.json still has REPLACE placeholders. Replace them before selling."
+          fi
+
+      - name: Validate HTML structure
+        run: |
+          python3 - <<'PY'
+          import glob, sys
+          from html.parser import HTMLParser
+          VOID = {"meta","link","img","br","hr","input","source","area","base","col","embed","param","track","wbr"}
+          class Checker(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.stack, self.errors = [], []
+              def handle_starttag(self, tag, attrs):
+                  if tag not in VOID:
+                      self.stack.append(tag)
+              def handle_endtag(self, tag):
+                  if tag in VOID:
+                      return
+                  if self.stack and self.stack[-1] == tag:
+                      self.stack.pop()
+                  else:
+                      self.errors.append("unexpected closing tag " + tag)
+          failed = False
+          files = glob.glob("hub/**/*.html", recursive=True)
+          if not files:
+              print("::error::no HTML files found under hub/")
+              sys.exit(1)
+          for path in files:
+              src = open(path, encoding="utf-8").read()
+              if not src.lstrip().lower().startswith("<!doctype html>"):
+                  print("::error file=" + path + "::missing DOCTYPE")
+                  failed = True
+                  continue
+              c = Checker()
+              c.feed(src)
+              if c.errors or c.stack:
+                  print("::error file=" + path + "::" + "; ".join(c.errors[:3]) + " unclosed: " + ", ".join(c.stack[:5]))
+                  failed = True
+              else:
+                  print(path, "OK")
+          sys.exit(1 if failed else 0)
+          PY
+
+      - name: Scheduled uptime check
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        run: |
+          if [ -z "$SITE_URL" ]; then
+            echo "::notice::SITE_URL variable is not set. Skipping uptime check."
+            exit 0
+          fi
+          code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 20 "$SITE_URL/hub/config.json")
+          if [ "$code" != "200" ]; then
+            echo "::error::Site check failed with HTTP $code at $SITE_URL/hub/config.json"
+            exit 1
+          fi
+          echo "Uptime check passed: HTTP $code"

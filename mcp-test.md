@@ -1,0 +1,1 @@
+Verified Claude MCP read, commit, and push access.

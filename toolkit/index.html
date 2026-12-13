@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>M365 &amp; Endpoint Quick-Audit Toolkit</title>
+<meta name="description" content="Read-only Microsoft 365 and Entra ID audit checklists and PowerShell one-liners for MSPs and L2/L3 engineers. Runs entirely in your browser.">
+<style>
+:root{--bg:#0b1220;--panel:#121b2e;--text:#e6edf7;--muted:#9fb0c8;--accent:#3b82f6;--border:#243250;--warn:#f59e0b}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text);line-height:1.55}
+header,section{max-width:1040px;margin:0 auto;padding:24px 20px}
+h1{font-size:clamp(1.6rem,4vw,2.4rem);margin:.2em 0}
+h2{font-size:1.4rem;margin:0 0 8px}
+.lead{color:var(--muted)}
+.banner{display:none;background:var(--warn);color:#111;padding:10px 20px;text-align:center;font-weight:600}
+.banner.show{display:block}
+.grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
+.card{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:20px}
+.price{font-size:1.9rem;font-weight:700;margin:6px 0}
+.btn{display:inline-block;background:var(--accent);color:#fff;text-decoration:none;padding:10px 16px;border-radius:8px;border:0;cursor:pointer;font-size:1rem;margin:4px 6px 4px 0}
+.btn.off{background:#334155;cursor:not-allowed;pointer-events:none;opacity:.7}
+.btn.secondary{background:transparent;border:1px solid var(--border);color:var(--text)}
+label.check{display:flex;gap:10px;align-items:flex-start;padding:6px 0}
+pre{background:#060b14;border:1px solid var(--border);border-radius:8px;padding:14px;overflow-x:auto;white-space:pre-wrap;word-break:break-word;font-size:.85rem}
+.note{color:var(--muted);font-size:.9rem}
+footer{max-width:1040px;margin:0 auto;padding:24px 20px 48px;color:var(--muted);font-size:.85rem}
+</style>
+</head>
+<body>
+
+<div id="pausedBanner" class="banner">Pro vault sales are paused right now. The free tool below still works.</div>
+
+<header>
+  <h1>M365 &amp; Endpoint Quick-Audit Toolkit</h1>
+  <p class="lead">Read-only Microsoft 365 and Entra ID audit checklists and PowerShell one-liners for MSPs and L2/L3 engineers. Everything is generated in your browser. Nothing is sent to a server, and no third-party agent is installed.</p>
+</header>
+
+<section id="tool">
+  <h2>Free: Audit Checklist &amp; One-Liner Generator</h2>
+  <p class="note">Choose the areas to review. Every command is read-only (Get-* and export). Read each command before running it against a tenant you are authorized to audit.</p>
+  <div class="card">
+    <label class="check"><input type="checkbox" name="area" value="mfa" checked> <span>MFA registration gaps per user</span></label>
+    <label class="check"><input type="checkbox" name="area" value="admins" checked> <span>Directory role holders (Global, Exchange, SharePoint, and others)</span></label>
+    <label class="check"><input type="checkbox" name="area" value="licenses" checked> <span>Disabled accounts that still hold licenses</span></label>
+    <label class="check"><input type="checkbox" name="area" value="legacy"> <span>Legacy authentication sign-ins in the last 30 days (requires Entra ID P1/P2)</span></label>
+    <label class="check"><input type="checkbox" name="area" value="forwarding"> <span>Mailbox forwarding to external addresses</span></label>
+    <label class="check"><input type="checkbox" name="area" value="guests"> <span>Guest accounts</span></label>
+    <label class="check"><input type="checkbox" name="area" value="devices"> <span>Entra devices with no sign-in in 30+ days</span></label>
+    <p>
+      <button class="btn" id="generate" type="button">Generate checklist</button>
+      <button class="btn secondary" id="copy" type="button">Copy output</button>
+    </p>
+    <pre id="output">Choose at least one area and press Generate.</pre>
+  </div>
+</section>
+
+<section id="pricing">
+  <h2>Pro MSP Script &amp; Runbook Vault</h2>
+  <p class="lead">Tested scripts, remediation runbooks, and client-ready report templates. Delivered instantly after checkout.</p>
+  <div class="grid">
+    <div class="card">
+      <div id="onetimeLabel">One-time license</div>
+      <div class="price" id="onetimePrice">$--</div>
+      <p class="note">Lifetime access to the current vault version.</p>
+      <a class="btn" id="onetimeBuy" href="#" target="_blank" rel="noopener">Buy now</a>
+    </div>
+    <div class="card">
+      <div id="monthlyLabel">Monthly subscription</div>
+      <div class="price" id="monthlyPrice">$--</div>
+      <p class="note">Cancel anytime. Includes new runbooks as they are published.</p>
+      <a class="btn" id="monthlyBuy" href="#" target="_blank" rel="noopener">Subscribe</a>
+    </div>
+  </div>
+  <p class="note">Payments are processed by a Merchant of Record (Lemon Squeezy or Gumroad), which handles sales tax and VAT. Questions: <span id="supportEmail"></span></p>
+</section>
+
+<footer>
+  <p>Static site: no database, no backend, no tracking scripts. Hosted on GitHub Pages.</p>
+</footer>
+
+<script>
+(function () {
+  var cfg = { active: false, support_email: '', pricing: {}, checkout: {} };
+
+  function isLiveUrl(u) {
+    return typeof u === 'string' && /^https:\/\//.test(u) && u.indexOf('REPLACE') === -1;
+  }
+
+  function setText(id, text) {
+    var el = document.getElementById(id);
+    if (el) el.textContent = text;
+  }
+
+  function wireBuy(btnId, url) {
+    var btn = document.getElementById(btnId);
+    if (!btn) return;
+    if (cfg.active && isLiveUrl(url)) {
+      btn.href = url;
+      btn.classList.remove('off');
+      btn.removeAttribute('aria-disabled');
+    } else {
+      btn.href = '#';
+      btn.classList.add('off');
+      btn.setAttribute('aria-disabled', 'true');
+      btn.textContent = cfg.active ? 'Checkout coming soon' : 'Sales paused';
+    }
+  }
+
+  function applyConfig() {
+    var p = cfg.pricing || {};
+    var c = cfg.checkout || {};
+    var one = p.pro_vault_onetime || {};
+    var mon = p.pro_vault_monthly || {};
+    setText('onetimeLabel', one.label || 'One-time license');
+    setText('onetimePrice', one.price_usd != null ? '$' + one.price_usd + ' ' + (one.period || '') : '$--');
+    setText('monthlyLabel', mon.label || 'Monthly subscription');
+    setText('monthlyPrice', mon.price_usd != null ? '$' + mon.price_usd + ' ' + (mon.period || '') : '$--');
+    setText('supportEmail', cfg.support_email || 'not set');
+    wireBuy('onetimeBuy', c.pro_vault_onetime);
+    wireBuy('monthlyBuy', c.pro_vault_monthly);
+    var banner = document.getElementById('pausedBanner');
+    if (banner && !cfg.active) banner.classList.add('show');
+  }
+
+  fetch('config.json', { cache: 'no-store' })
+    .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+    .then(function (data) { cfg = Object.assign(cfg, data); applyConfig(); })
+    .catch(function (err) {
+      console.warn('Could not load config.json', err);
+      applyConfig();
+    });
+
+  var BLOCKS = {
+    mfa: {
+      title: 'MFA registration gaps',
+      cmds: [
+        'Connect-MgGraph -Scopes "UserAuthenticationMethod.Read.All","Reports.Read.All"',
+        'Get-MgReportAuthenticationMethodUserRegistrationDetail -All | Where-Object { -not $_.IsMfaRegistered } | Select-Object UserPrincipalName,IsMfaRegistered,MethodsRegistered | Export-Csv .\mfa-gaps.csv -NoTypeInformation'
+      ],
+      check: 'Confirm every flagged account is an active user or a documented exception.'
+    },
+    admins: {
+      title: 'Directory role holders',
+      cmds: [
+        'Connect-MgGraph -Scopes "RoleManagement.Read.Directory","Directory.Read.All"',
+        'Get-MgDirectoryRole | ForEach-Object { $r = $_; Get-MgDirectoryRoleMember -DirectoryRoleId $r.Id -All | ForEach-Object { [pscustomobject]@{ Role = $r.DisplayName; Member = $_.AdditionalProperties.userPrincipalName } } } | Export-Csv .\admin-roles.csv -NoTypeInformation'
+      ],
+      check: 'Global Administrator should be a small, named group. Look for service accounts with no owner.'
+    },
+    licenses: {
+      title: 'Disabled accounts still licensed',
+      cmds: [
+        'Connect-MgGraph -Scopes "User.Read.All"',
+        'Get-MgUser -All -Property DisplayName,UserPrincipalName,AccountEnabled,AssignedLicenses | Where-Object { -not $_.AccountEnabled -and $_.AssignedLicenses.Count -gt 0 } | Select-Object DisplayName,UserPrincipalName | Export-Csv .\blocked-but-licensed.csv -NoTypeInformation'
+      ],
+      check: 'Each row is a potential license recovery. Confirm with the client before reclaiming.'
+    },
+    legacy: {
+      title: 'Legacy authentication sign-ins (30 days)',
+      cmds: [
+        'Connect-MgGraph -Scopes "AuditLog.Read.All"',
+        '$since = (Get-Date).AddDays(-30).ToString("yyyy-MM-ddTHH:mm:ssZ")',
+        'Get-MgAuditLogSignIn -Filter "createdDateTime ge $since" -All | Where-Object { $_.ClientAppUsed -in @("Exchange ActiveSync","IMAP4","POP3","SMTP","Other clients") } | Select-Object CreatedDateTime,UserPrincipalName,ClientAppUsed,AppDisplayName | Export-Csv .\legacy-auth.csv -NoTypeInformation'
+      ],
+      check: 'Any hits mean a client still uses legacy auth. Plan a block policy after the users are moved.'
+    },
+    forwarding: {
+      title: 'Mailbox forwarding to external addresses',
+      cmds: [
+        'Connect-ExchangeOnline',
+        'Get-Mailbox -ResultSize Unlimited | Where-Object { $_.ForwardingSmtpAddress -or $_.ForwardingAddress } | Select-Object UserPrincipalName,ForwardingAddress,ForwardingSmtpAddress,DeliverToMailboxAndForward | Export-Csv .\forwarding.csv -NoTypeInformation'
+      ],
+      check: 'Treat unexpected external forwarding as a possible compromise until verified with the user.'
+    },
+    guests: {
+      title: 'Guest accounts',
+      cmds: [
+        'Connect-MgGraph -Scopes "User.Read.All"',
+        'Get-MgUser -All -ConsistencyLevel eventual -Filter "userType eq ''Guest''" -Property DisplayName,UserPrincipalName,CreatedDateTime,AccountEnabled | Export-Csv .\guests.csv -NoTypeInformation'
+      ],
+      check: 'Remove guests who no longer work with the organization. Review their group memberships.'
+    },
+    devices: {
+      title: 'Stale Entra devices (30+ days)',
+      cmds: [
+        'Connect-MgGraph -Scopes "Device.Read.All"',
+        'Get-MgDevice -All -Property DisplayName,OperatingSystem,ApproximateLastSignInDateTime | Where-Object { $_.ApproximateLastSignInDateTime -lt (Get-Date).AddDays(-30) } | Export-Csv .\stale-devices.csv -NoTypeInformation'
+      ],
+      check: 'Stale devices are often retired hardware. Disable or delete them after confirming ownership.'
+    }
+  };
+
+  function buildOutput(keys) {
+    var lines = [];
+    lines.push('# M365 / Entra ID Quick-Audit (read-only)');
+    lines.push('# Prerequisite (once per workstation):');
+    lines.push('#   Install-Module Microsoft.Graph -Scope CurrentUser');
+    lines.push('#   Install-Module ExchangeOnlineManagement -Scope CurrentUser');
+    lines.push('');
+    keys.forEach(function (k, i) {
+      var b = BLOCKS[k];
+      lines.push((i + 1) + '. ' + b.title);
+      b.cmds.forEach(function (c) { lines.push(c); });
+      lines.push('# Check: ' + b.check);
+      lines.push('');
+    });
+    lines.push('# Export files are written to the current folder. Do not store client exports in a public repository.');
+    return lines.join('\n');
+  }
+
+  document.getElementById('generate').addEventListener('click', function () {
+    var checked = Array.prototype.slice.call(document.querySelectorAll('input[name="area"]:checked')).map(function (el) { return el.value; });
+    var out = document.getElementById('output');
+    out.textContent = checked.length ? buildOutput(checked) : 'Choose at least one area first.';
+  });
+
+  document.getElementById('copy').addEventListener('click', function () {
+    var text = document.getElementById('output').textContent;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () { flash('Copied'); }, function () { flash('Copy failed'); });
+    } else {
+      var ta = document.createElement('textarea');
+      ta.value = text; document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); flash('Copied'); } catch (e) { flash('Copy failed'); }
+      document.body.removeChild(ta);
+    }
+  });
+
+  function flash(msg) {
+    var b = document.getElementById('copy');
+    var old = b.textContent;
+    b.textContent = msg;
+    setTimeout(function () { b.textContent = old; }, 1500);
+  }
+})();
+</script>
+</body>
+</html>

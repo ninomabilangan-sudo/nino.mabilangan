@@ -1,0 +1,22 @@
+{
+  "active": true,
+  "product_name": "M365 & Endpoint Quick-Audit Toolkit",
+  "support_email": "support@example.com",
+  "pricing": {
+    "pro_vault_onetime": {
+      "label": "One-time license",
+      "price_usd": 29,
+      "period": "one time"
+    },
+    "pro_vault_monthly": {
+      "label": "Monthly subscription",
+      "price_usd": 19,
+      "period": "per month"
+    }
+  },
+  "checkout": {
+    "pro_vault_onetime": "https://REPLACE-WITH-ONE-TIME-CHECKOUT-LINK",
+    "pro_vault_monthly": "https://REPLACE-WITH-MONTHLY-CHECKOUT-LINK"
+  },
+  "notes": "Edit only the text inside the quotation marks. Keep every comma, colon, and brace. Set active to false to pause sales (the site shows a banner and disables both buy buttons). Set active to true to reopen sales. Checkout links must start with https:// and must not contain the word REPLACE."
+}

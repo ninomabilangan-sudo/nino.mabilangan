@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/>
+<title>Exchange Online Audit Command Generator (Free, Read-Only)</title>
+<meta name="description" content="Free browser tool that generates read-only Exchange Online PowerShell audit commands for mail forwarding, transport rules, audit logging, shared mailboxes, and inbox rules, plus ticket notes."/>
+<style>
+:root{box-sizing:border-box;color-scheme:light;--bg:#f8fafc;--ink:#1e293b;--muted:#475569;--card:#fff;--line:#e2e8f0;--brand:#0369a1;--deep:#0c4a6e}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Inter,"Segoe UI",Helvetica,Arial,sans-serif;color:var(--ink);background:var(--bg);line-height:1.5;padding-bottom:110px}
+.wrap{max-width:860px;margin:0 auto;padding:2rem 1.1rem}
+h1{font-size:1.6rem;color:var(--deep)}
+.lead{color:var(--muted);margin:.4rem 0 1.2rem}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:1.2rem;margin-bottom:1rem}
+.check{display:block;padding:.35rem 0;font-size:.95rem}
+.check input{margin-right:.4rem}
+button{font:inherit;background:var(--brand);color:#fff;border:0;border-radius:6px;padding:.6rem 1.1rem;cursor:pointer;margin-top:.8rem;margin-right:.4rem}
+button.sec{background:var(--line);color:var(--ink)}
+textarea{width:100%;min-height:200px;font-family:Consolas,Menlo,monospace;font-size:.82rem;padding:.7rem;border:1px solid var(--line);border-radius:6px;margin-top:.6rem;background:#0f172a;color:#e2e8f0}
+textarea.note{background:var(--card);color:var(--ink);min-height:160px;font-family:inherit}
+h2{font-size:1.05rem;color:var(--deep);margin-bottom:.4rem}
+.cta-bar{position:fixed;left:0;right:0;bottom:0;background:var(--deep);color:#fff;padding:.7rem 1rem calc(.7rem + env(safe-area-inset-bottom,0px));display:flex;gap:.6rem;align-items:center;justify-content:center;flex-wrap:wrap;font-size:.9rem;z-index:10}
+.cta-bar a{background:#fff;color:var(--deep);padding:.4rem .9rem;border-radius:6px;text-decoration:none;font-weight:600}
+.cta-bar a.off{opacity:.5;pointer-events:none}
+.fine{font-size:.8rem;color:var(--muted);margin-top:.6rem}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Exchange Online Audit Command Generator</h1>
+<p class="lead">Pick the checks you need, then copy the commands. Every command is read-only and runs in your own PowerShell session. Nothing you enter is sent to any server.</p>
+
+<div class="card">
+  <h2>1. Select checks</h2>
+  <div id="checks"></div>
+  <button id="gen">Generate commands and ticket note</button>
+</div>
+
+<div class="card">
+  <h2>2. PowerShell commands</h2>
+  <textarea id="out-script" readonly placeholder="Commands appear here."></textarea>
+  <button class="sec" id="copy-script">Copy commands</button>
+</div>
+
+<div class="card">
+  <h2>3. Ticket note</h2>
+  <textarea id="out-note" class="note" placeholder="Ticket note appears here."></textarea>
+  <button class="sec" id="copy-note">Copy ticket note</button>
+  <p class="fine">Requires PowerShell 7 and the ExchangeOnlineManagement module. On large tenants, run the mailbox-wide checks during a quiet period. Test in a lab tenant first.</p>
+</div>
+</div>
+
+<div class="cta-bar">
+  <span>Want the full script vault and ticket SOPs?</span>
+  <a id="cta-vault" href="../index.html#vault-name">Vault: $39 one-time</a>
+  <a id="cta-agency" href="../index.html#agency-name">Agency Pass: $19/mo</a>
+</div>
+
+<script>
+(function(){
+  var $ = function(id){ return document.getElementById(id); };
+  var TITLE = "Exchange Online";
+  var CONNECT = "Connect-ExchangeOnline";
+  var CHECKS = [
+    {label:"Mailboxes forwarding mail to another address", cmd:'Get-Mailbox -ResultSize Unlimited | Where-Object { $_.ForwardingSmtpAddress -or $_.ForwardingAddress } | Select-Object DisplayName,PrimarySmtpAddress,ForwardingAddress,ForwardingSmtpAddress,DeliverToMailboxAndForward'},
+    {label:"List transport (mail flow) rules and their state", cmd:'Get-TransportRule | Select-Object Name,State,Priority,Mode'},
+    {label:"Confirm unified audit log ingestion is enabled", cmd:'Get-AdminAuditLogConfig | Select-Object UnifiedAuditLogIngestionEnabled'},
+    {label:"Mailboxes with mailbox auditing turned off", cmd:'Get-Mailbox -ResultSize Unlimited | Where-Object { -not $_.AuditEnabled } | Select-Object DisplayName,PrimarySmtpAddress'},
+    {label:"List shared mailboxes and litigation hold status", cmd:'Get-Mailbox -RecipientTypeDetails SharedMailbox -ResultSize Unlimited | Select-Object DisplayName,PrimarySmtpAddress,LitigationHoldEnabled'},
+    {label:"Check one mailbox for inbox rules that forward or redirect mail", cmd:'# Replace the address, then repeat for each priority mailbox.\nGet-InboxRule -Mailbox user@yourdomain.com | Where-Object { $_.ForwardTo -or $_.ForwardAsAttachmentTo -or $_.RedirectTo } | Select-Object Name,Enabled,ForwardTo,RedirectTo'},
+    {label:"Find mailboxes where a user has Full Access permission", cmd:'Get-Mailbox -ResultSize Unlimited -RecipientTypeDetails UserMailbox | Get-MailboxPermission | Where-Object { $_.AccessRights -contains "FullAccess" -and $_.User -notlike "NT AUTHORITY*" -and -not $_.IsInherited } | Select-Object Identity,User'}
+  ];
+  var list = $("checks");
+  CHECKS.forEach(function(c){
+    var label = document.createElement("label"); label.className = "check";
+    var cb = document.createElement("input"); cb.type = "checkbox"; cb.checked = true;
+    label.appendChild(cb); label.appendChild(document.createTextNode(c.label));
+    list.appendChild(label);
+  });
+  function selected(){
+    var boxes = list.querySelectorAll("input");
+    return CHECKS.filter(function(c, i){ return boxes[i].checked; });
+  }
+  $("gen").addEventListener("click", function(){
+    var sel = selected();
+    if(!sel.length){ $("out-script").value = "Select at least one check."; $("out-note").value = ""; return; }
+    var lines = ["# === Read-only audit: " + TITLE + " ===", "# Run in PowerShell 7 with the ExchangeOnlineManagement module installed.", "# Review every command before running. None of these change tenant settings.", CONNECT, ""];
+    sel.forEach(function(c){ lines.push("# Check: " + c.label); lines.push(c.cmd); lines.push(""); });
+    $("out-script").value = lines.join("\n");
+    var note = ["Audit: " + TITLE, "Date: " + new Date().toLocaleDateString("en-US"), "Client / tenant: [enter]", "Technician: [enter]", "", "Checks completed:"]
+      .concat(sel.map(function(c){ return "- " + c.label; }))
+      .concat(["", "Findings: [enter]", "Recommended next steps: [enter]", "Output files saved: [enter]"]);
+    $("out-note").value = note.join("\n");
+  });
+  function copyFrom(id, btn){
+    var t = $(id).value; if(!t || !navigator.clipboard) return;
+    navigator.clipboard.writeText(t).then(function(){ btn.textContent = "Copied"; });
+  }
+  $("copy-script").addEventListener("click", function(){ copyFrom("out-script", this); });
+  $("copy-note").addEventListener("click", function(){ copyFrom("out-note", this); });
+  fetch("../config.json", {cache:"no-cache"}).then(function(r){ return r.json(); }).then(function(cfg){
+    var p = cfg.products;
+    if(!cfg.active){ ["cta-vault","cta-agency"].forEach(function(id){ $(id).classList.add("off"); }); return; }
+    $("cta-vault").href = p.vault.checkout_url;
+    $("cta-agency").href = p.agency_pass.monthly_checkout_url;
+  }).catch(function(){});
+})();
+</script>
+</body>
+</html>

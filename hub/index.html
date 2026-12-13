@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/>
+<title>MSP &amp; M365 Automation Hub</title>
+<meta name="description" content="Free M365 and endpoint audit tools, plus a vault of PowerShell audit scripts and ticket templates for MSPs and Level 2/3 IT engineers."/>
+<style>
+:root{box-sizing:border-box;color-scheme:light;--bg:#f8fafc;--ink:#1e293b;--muted:#475569;--card:#fff;--line:#e2e8f0;--brand:#0369a1;--deep:#0c4a6e}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Inter,"Segoe UI",Helvetica,Arial,sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
+.wrap{max-width:980px;margin:0 auto;padding:2.5rem 1.2rem}
+h1{font-size:2rem;color:var(--deep);line-height:1.2}
+h2{font-size:1.2rem;color:var(--deep);margin:2.2rem 0 .8rem}
+.sub{color:var(--muted);margin:.6rem 0 0;max-width:700px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:1rem;margin-top:1.4rem}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:1.3rem;display:flex;flex-direction:column}
+.tag{font-size:.75rem;text-transform:uppercase;letter-spacing:.08em;color:var(--brand);font-weight:700}
+.card h3{font-size:1.1rem;margin:.4rem 0}
+.price{font-weight:700;font-size:1.05rem;margin:.2rem 0 .6rem}
+.card p{color:var(--muted);font-size:.93rem;flex:1}
+.btn{display:inline-block;margin-top:1rem;background:var(--brand);color:#fff;text-decoration:none;padding:.65rem 1rem;border-radius:6px;font-weight:600;text-align:center}
+.btn.off{background:#94a3b8;pointer-events:none}
+.btn.ghost{background:transparent;color:var(--brand);border:1px solid var(--brand)}
+.banner{background:#fef3c7;color:#78350f;border-radius:8px;padding:.7rem 1rem;margin-top:1rem}
+ul.stack{margin:.5rem 0 0 1.2rem;color:var(--muted)}
+ul.stack li{margin-bottom:.4rem}
+footer{margin-top:2.5rem;font-size:.82rem;color:var(--muted);border-top:1px solid var(--line);padding-top:1rem}
+footer a{color:var(--brand)}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>Tools and scripts for Microsoft 365 and endpoint work</h1>
+  <p class="sub">Read-only audit tools for MSPs, SysAdmins, and Level 2/3 engineers. Start free in your browser, then get the full script vault when you need more.</p>
+  <div id="status" class="banner" hidden>Sales are paused right now. The free tools are still available.</div>
+</header>
+
+<h2>Choose your plan</h2>
+<div class="grid">
+  <div class="card">
+    <span class="tag">Free</span>
+    <h3>Browser-based audit tools</h3>
+    <div class="price">$0, no login</div>
+    <p>Generate read-only PowerShell and Graph audit commands and ticket notes. Everything runs in your browser, and nothing you enter is sent anywhere.</p>
+    <a class="btn" href="tools/entra-audit.html">Open Entra ID audit</a>
+    <a class="btn ghost" href="tools/exchange-audit.html">Open Exchange audit</a>
+  </div>
+  <div class="card">
+    <span class="tag">One-time</span>
+    <h3 id="vault-name">Pro MSP Rapid-Remediation Vault</h3>
+    <div class="price" id="vault-price">$39 one-time</div>
+    <p id="vault-desc"></p>
+    <a id="btn-vault" class="btn" href="#">Get the Vault</a>
+  </div>
+  <div class="card">
+    <span class="tag">Subscription</span>
+    <h3 id="agency-name">Monthly M365 Security and Compliance Feed</h3>
+    <div class="price" id="agency-price">$19/month or $199/year</div>
+    <p id="agency-desc"></p>
+    <a id="btn-agency-monthly" class="btn" href="#">Monthly</a>
+    <a id="btn-agency-yearly" class="btn ghost" href="#">Yearly</a>
+  </div>
+</div>
+
+<section id="stack" hidden>
+  <h2>Recommended MSP stack</h2>
+  <ul class="stack" id="stack-list"></ul>
+  <p id="disclosure" style="font-size:.82rem;color:var(--muted);margin-top:.6rem"></p>
+</section>
+
+<footer>
+  <p>Questions? <a id="support" href="#"></a></p>
+  <p style="margin-top:.5rem">The scripts and tools here are provided as working starting points. Review and test everything in a lab environment before using it in a client tenant. You are responsible for changes you make.</p>
+</footer>
+
+</div>
+<script>
+(function(){
+  var $ = function(id){ return document.getElementById(id); };
+  fetch("config.json", {cache:"no-cache"})
+    .then(function(r){ if(!r.ok) throw new Error("config"); return r.json(); })
+    .then(function(cfg){
+      var p = cfg.products;
+      $("vault-name").textContent = p.vault.name;
+      $("vault-price").textContent = p.vault.price_label;
+      $("vault-desc").textContent = p.vault.description;
+      $("agency-name").textContent = p.agency_pass.name;
+      $("agency-price").textContent = p.agency_pass.price_label;
+      $("agency-desc").textContent = p.agency_pass.description;
+      if(!cfg.active){
+        $("status").hidden = false;
+        ["btn-vault","btn-agency-monthly","btn-agency-yearly"].forEach(function(id){
+          var b = $(id); b.textContent = "Sales paused"; b.href = "#"; b.setAttribute("aria-disabled","true"); b.classList.add("off");
+        });
+      } else {
+        $("btn-vault").href = p.vault.checkout_url;
+        $("btn-vault").textContent = "Get the Vault: $" + p.vault.price_usd;
+        $("btn-agency-monthly").href = p.agency_pass.monthly_checkout_url;
+        $("btn-agency-monthly").textContent = "Monthly: $" + p.agency_pass.monthly_usd + "/mo";
+        $("btn-agency-yearly").href = p.agency_pass.yearly_checkout_url;
+        $("btn-agency-yearly").textContent = "Yearly: $" + p.agency_pass.yearly_usd + "/yr";
+      }
+      var real = (cfg.affiliates || []).filter(function(a){ return a.url && a.name && !/REPLACE/.test(a.url + a.name); });
+      if(real.length){
+        $("stack").hidden = false;
+        real.forEach(function(a){
+          var li = document.createElement("li");
+          var link = document.createElement("a");
+          link.href = a.url; link.rel = "sponsored noopener"; link.target = "_blank"; link.textContent = a.name;
+          li.appendChild(link);
+          if(a.description){ li.appendChild(document.createTextNode(" - " + a.description)); }
+          $("stack-list").appendChild(li);
+        });
+        $("disclosure").textContent = cfg.affiliate_disclosure || "";
+      }
+      $("support").href = "mailto:" + cfg.support_email;
+      $("support").textContent = cfg.support_email;
+    })
+    .catch(function(){
+      $("status").hidden = false;
+      $("status").textContent = "Pricing could not load. Please try again later.";
+    });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,32 @@
+{
+  "_readme": "Edit values only. Keep the quotation marks and commas exactly as they are. Set active to false to pause all sales. Any value containing REPLACE must be changed before you sell.",
+  "active": true,
+  "brand_name": "MSP & M365 Automation Hub",
+  "support_email": "support@example.com",
+  "products": {
+    "vault": {
+      "name": "Pro MSP Rapid-Remediation Vault",
+      "price_label": "$39 one-time",
+      "price_usd": 39,
+      "description": "A starter set of PowerShell audit and remediation scripts with ticket SOP templates. Review and test every script in a lab tenant before production use.",
+      "checkout_url": "https://example.com/REPLACE-VAULT-CHECKOUT"
+    },
+    "agency_pass": {
+      "name": "Monthly M365 Security and Compliance Feed (Agency Pass)",
+      "price_label": "$19/month or $199/year",
+      "monthly_usd": 19,
+      "yearly_usd": 199,
+      "description": "New audit scripts and ticket templates added each month, plus a license for a multi-technician team. Scripts are reviewed before release.",
+      "monthly_checkout_url": "https://example.com/REPLACE-MONTHLY-CHECKOUT",
+      "yearly_checkout_url": "https://example.com/REPLACE-YEARLY-CHECKOUT"
+    }
+  },
+  "affiliates": [
+    {
+      "name": "REPLACE: recommended tool",
+      "description": "REPLACE: one line on why you use it",
+      "url": "https://example.com/REPLACE-AFFILIATE-LINK"
+    }
+  ],
+  "affiliate_disclosure": "Some links are affiliate links. If you buy through them, I may earn a commission at no extra cost to you."
+}
